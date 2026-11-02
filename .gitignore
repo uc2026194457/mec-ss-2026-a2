@@ -1,15 +1,5 @@
-# macOS
 .DS_Store
-
-# PyCharm / IDEs
 .idea/
-.vscode/
-
-# Python
-__pycache__/
-*.pyc
 .venv/
-venv/
-
-# Segredos locais
-.env
+__pycache__/
+python/app/*.log
