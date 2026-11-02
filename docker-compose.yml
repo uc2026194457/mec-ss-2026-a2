@@ -1,0 +1,25 @@
+# Python (Flask) + PostgreSQL – baseado em docker-compose-python-psql.yml do repositório inicial.
+# Uso: docker compose up --build   →   http://localhost:8080
+
+services:
+  db:
+    build: ./postgresql
+    container_name: ss-a2-db
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ddss-database-assignment-2 -d ddss-database-assignment-2"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  web:
+    build: ./python
+    container_name: ss-a2-web
+    volumes:
+      - "./python/app:/app"
+    ports:
+      - "8080:5000"
+    depends_on:
+      db:
+        condition: service_healthy
