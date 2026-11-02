@@ -1,59 +1,45 @@
-# MEC SS - Assignment 2
+# MEC SS 2026/2027 – Assignment #2: Secure Coding and Vulnerability Detection
 
-The code and resources available in this repository are to be used in the scope of the _SS_ course.
+> 🚧 README provisório – a completar ao longo do trabalho.
 
-**Important:** these sources are merely suggestions of implementations.
-You should modify everything you deem as necessary and be responsible for all the content that is delivered.
+## Autor
 
-The main purpose of this repository is to provide help with the initial setup of the applications that must be developed for the assignment. In particular, all the projects available are totally automated to be easily deployed in third-party setups with the help of a tool (in this case docker or maven, depending on the project).
+| Nome | Nº de aluno | Email |
+|------|-------------|-------|
+| Nuno | 2026194457 | uc2026194457@student.uc.pt |
 
-_The contents of this repository do not replace the proper reading of the assignment description._
+Trabalho individual.
 
-## Overview of the Contents
+## Enunciado
 
-In this repository you will find the supporting resources for Assignment 2 of MEC-SS 2026/2027.
+[`2026_SS-MEC_A2_v1.0.pdf`](2026_SS-MEC_A2_v1.0.pdf)
 
-- [**`PostgreSQL`**](postgresql) - Database ready to run in a docker container with or without the help of the docker-compose tool;
-- [**`Python`**](python) - Source code of web application template in python with Docker container configured. Ready to run in docker-compose with PostgreSQL
-  - [`app/`](python/app) folder is mounted to allow developing with container running
-- [**`Java`**](java) - Source code of web application template in java/spark with Docker container configured. Ready to run in docker-compose with PostgreSQL or in your favorite IDE.
-- [**`NodeJS`**](nodejs) - Source code of web application template in nodejs with Docker container configured. Ready to run in docker-compose with PostgreSQL
-  - [`src/`](nodejs/src) folder is mounted for developing with container running
-- [**`php`**](php) - Source code of web application template in php with Docker container configured. Ready to run in docker-compose with PostgreSQL
-  - [`htdocs/`](php/htdocs) folder is mounted for developing with container running
-- [**`interfaces`**](interfaces) - the html interfaces mentioned in the assignment description. Necessary html interfaces in case other language/framework is adopted.
-- [**`docker-compose`**](.) - Files that start the demo Python, Java, NodeJS and php applications together with a PostgreSQL database;
+## Stack
 
-## Requirements
+- Python (Flask) – [`python/`](python)
+- PostgreSQL – [`postgresql/`](postgresql)
+- Docker Compose – [`docker-compose.yml`](docker-compose.yml)
 
-To execute this project it is required to have installed:
+## Como correr
 
-- `docker`
-- `docker-compose`
-- `maven` only if you opt for the [java](java) option
+```sh
+docker compose up --build
+```
 
-## Development
+A aplicação fica em http://localhost:8080.
 
-You should select one of the options or add your own.
-Then you just need to develop inside the folder and run the script (e.g. [`./docker-compose-php-psql.sh`](docker-compose-php-psql.sh)) to have both the server and the database running.
+## Exercício 1 – Funcionalidades
 
-[`Python`](python), [`php`](php) and [`NodeJS`](nodejs) allow you to be developing while the containers are running, and the sources are continuously being integrated.
+- [ ] Part 1.1 – Login (vulnerável / correto)
+- [ ] Part 1.2 – Mensagens (vulnerável / correto)
+- [ ] Part 1.3 – Pesquisa de livros (vulnerável / correto)
 
-In the case of [`Java`](java) we suggest that you have the container of the database running and you develop from your favourite IDE. 
-Only for delivery you need the code to be working inside the `docker` image.
-All IDEs support `maven`, and if your program works with `maven` it should be OK. Ask for the help of the professors if you face difficulties. 
+## Exercício 2 – Deteção de vulnerabilidades
 
+- [ ] Ferramenta de testes (ex.: ZAP)
+- [ ] Ferramenta de análise estática no GitHub Actions (ex.: Semgrep)
+- [ ] Exploit + tabela de TPs / FPs / FNs
 
-**Delete everything you are not planing to you in your assignment.**
+## Referências
 
-In `Linux` deployments you must confirm that you have `docker` installed and running, use the command `ps ax | grep dockerd` to check if `dockerd` is running, which is the process that manages containers.
-You should run your commands as superuser, and therefore you should prefix your `docker`/`docker-compose` commands with `sudo` (e.g. `sudo ./docker-compose-php-psql.sh`).
-
-## Web browser access
-
-After the required commands and having started the web application, they will available on your browser at:
-
-- NodeJs version: http://localhost:8080;
-- Python version: http://localhost:8080;
-- PHP version: http://localhost:8080;
-- Java version: http://localhost:8080;
+O README original do repositório inicial está em [`README-starter.md`](README-starter.md).
