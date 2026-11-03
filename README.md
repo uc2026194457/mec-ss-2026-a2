@@ -18,12 +18,18 @@ Trabalho individual.
 
 - Python (Flask) – [`python/`](python)
 - PostgreSQL – [`postgresql/`](postgresql)
-- Docker Compose – [`docker-compose.yml`](docker-compose.yml)
+- Docker Compose – [`docker-compose-python-psql.yml`](docker-compose-python-psql.yml) (do repositório inicial)
 
 ## Como correr
 
 ```sh
-docker compose up --build
+./docker-compose-python-psql.sh
+```
+
+ou, sem parar outros contentores Docker:
+
+```sh
+docker compose -f docker-compose-python-psql.yml up --build
 ```
 
 A aplicação fica em http://localhost:8080.
