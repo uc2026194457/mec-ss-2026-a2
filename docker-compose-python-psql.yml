@@ -4,7 +4,6 @@
 #
 # Authors: Nuno Antunes <nmsa@dei.uc.pt>, João Antunes <jcfa@dei.uc.pt>
 #
-version: '3'
 
 services:
   db:

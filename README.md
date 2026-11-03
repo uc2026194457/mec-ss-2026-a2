@@ -26,11 +26,7 @@ Trabalho individual.
 ./docker-compose-python-psql.sh
 ```
 
-ou, sem parar outros contentores Docker:
-
-```sh
-docker compose -f docker-compose-python-psql.yml up --build
-```
+Requer Docker com `docker compose` (v2).
 
 A aplicação fica em http://localhost:8080.
 
