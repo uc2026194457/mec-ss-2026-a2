@@ -1,9 +1,9 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
+import hashlib
 
-from flask import Flask, render_template, g, request, redirect, url_for,  make_response
+from flask import Flask, render_template, g, request, redirect, url_for,  make_response, session
 import logging, psycopg2
-
 
 app = Flask(__name__)
 
@@ -12,38 +12,60 @@ app = Flask(__name__)
 
 @app.route("/")
 def home():
-    return render_template("index.html");
+    return render_template("index.html")
 
 
 
 @app.route("/part1.html", methods=['GET'])
 def login():
+    return render_template("part1.html")
 
 
-    return render_template("part1.html");
-
+def hashing(password: str, salt: str) -> str:
+    hash = hashlib.pbkdf2_hmac("sha256",
+        password.encode("utf-8"),
+        bytes.fromhex(salt),600_000).hex()
+    return hash
 
 @app.route("/part1_vulnerable", methods=['GET', 'POST'])
 def part1_vulnerable():
     logger.info("---- part1_vulnerable ----")
 
+    conn = get_db()
+    cur = conn.cursor()
+
     if request.method == 'GET':
-        password = request.args.get('v_password') 
-        username = request.args.get('v_username') 
-        remember = request.args.get('v_remember') 
+        password = request.args.get('v_password', '') # '' adicionadas para evitar devolver None e por conseguinte não deixava correr o código
+        username = request.args.get('v_username', '')
+        remember = request.args.get('v_remember', '')
     else:
-        password = request.form['v_password']
-        username = request.form['v_username']
-        remember = request.form['v_remember']
-        
-    
-
-    logger.info("v_password  -> " + password);
-    logger.info("v_username  -> " + username);
-    logger.info("v_remember  -> " + remember);
+        password = request.form.get('v_password', '')
+        username = request.form.get('v_username', '')
+        remember = request.form.get('v_remember', '')
 
 
-    return "/part1_vulnerable "
+    logger.info("v_password  -> " + password)
+    logger.info("v_username  -> " + username)
+    logger.info("v_remember  -> " + remember)
+
+
+
+    cur.execute("SELECT username, password, salt FROM users WHERE username='" + username+ "'")
+    credentials = cur.fetchone()
+
+
+    cur.close()
+    conn.close()
+
+
+    if credentials is None:
+        return render_template("part1.html", error1=True)
+    else:
+        password_hashed = hashing(password, credentials[2])
+        if password_hashed == credentials[1]:
+            return app.redirect("/part2.html")
+        else:
+            return render_template("part1.html", error2=True)
 
 
 @app.route("/part1_correct", methods=['GET', 'POST'])
@@ -57,23 +79,29 @@ def part1_correct():
 
 @app.route("/part2.html", methods=['GET'])
 def part2():
-
-
-
-    return render_template("part2.html");
+    return render_template("part2.html")
 
 
 @app.route("/part2_vulnerable", methods=['GET', 'POST'])
 def part2_vulnerable():
-    
-   
+    logger.info("---- part2_vulnerable ----")
+
+    conn = get_db()
+    cur = conn.cursor()
+
+    if request.method == 'GET':
+        pass
+    else:
+        pass
+
+    cur.execute("SELECT ")
+
 
     return "/part2_vulnerable"
 
 
 @app.route("/part2_correct", methods=['GET', 'POST'])
 def part2_correct():
-    
 
     return "/part2_correct"
 
@@ -84,9 +112,7 @@ def part2_correct():
 
 @app.route("/part3.html", methods=['GET'])
 def part3():
-
-
-    return render_template("part3.html");
+    return render_template("part3.html")
 
 
 @app.route("/part3_vulnerable", methods=['GET', 'POST'])
@@ -106,7 +132,7 @@ def part3_correct():
 
 @app.route("/demo", methods=['GET', 'POST'])
 def demo():
-    logger.info("\n DEMO \n");   
+    logger.info("\n DEMO \n")
 
     conn = get_db()
     cur = conn.cursor()

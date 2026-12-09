@@ -59,6 +59,13 @@ insert into messages (author, message)
 
 
 
+-- Default user
+insert into users (username, password, salt)
+          VALUES ('admin','4ea65283f18a45c2a2232a2eece8498ffc11e2f05eb191c872eed127f6dd9e83','3c4638fc3c3909dde3fae5788643da42'
+); -- PBKDF2-HMAC-SHA256 com 600 000 iterações -- Password plaintext: Assignment2
+
+
+
 
 
 -- Default data for books
