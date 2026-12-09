@@ -42,7 +42,7 @@
             <br>
 
 
-            <form action="/part2_vulnerable">
+            <form action="/part2_vulnerable" method="post">
                 <table  style="width: 500px ; background-color:#f1f1f1" border="1" cellpadding="1" >
                     <thead>
                         <tr>
@@ -69,7 +69,7 @@
             <br>
             <br>
 
-            <form action="/part2_correct">
+            <form action="/part2_correct" method="post">
                 <table  style="width: 500px ; background-color:#f19191" border="1" cellpadding="1" >
                     <thead>
                         <tr>
@@ -84,6 +84,12 @@
                         <tr>
                             <td align="right"><button type="submit">Submit</button></td>
                         </tr>
+
+                        {% if error  %}
+                        <tr>
+                            <td colspan="2"><b>{{ error }}</b></td>
+                        </tr>
+                        {% endif %}
                     </tbody>
                 </table>
             </form> 
@@ -98,30 +104,18 @@
                     </tr>
                 </thead>
                 <tbody>
+                    {% for author, message in messages %}
                     <tr>
                         <td>
-                            <em>You should print the text here. Some examples below. 
-                                These examples should be replaced by the information you obtain from the database.</em>
+                        {{ author }}:
+                        {% if vulnerable_view %}
+                            {{ message | safe }}
+                        {% else %}
+                            {{ message }}
+                        {% endif %}
                         </td>
                     </tr>
-                    <tr>
-                        <td>
-                            Vulnerable: Hi! I wrote this message using Vulnerable Form.
-                        </td>
-                    </tr>
-                    <tr>
-                        <td>
-                            Correct: OMG! This form is so correct!!!
-                        </td>
-                    </tr>
-                    <tr>
-                        <td>
-                            Vulnerable: Oh really?
-                            <script>
-                                window.alert('Is it?');
-                            </script>
-                        </td>
-                    </tr>
+                    {% endfor %}
                 </tbody>
             </table>
         </div>

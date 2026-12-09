@@ -104,31 +104,86 @@ def part1_correct():
 def part2():
     if "username" not in session:
         return redirect("/part1.html")
-    return render_template("part2.html")
+
+    conn = get_db()
+    cur = conn.cursor()
+    cur.execute("SELECT author, message FROM messages ORDER BY message_id")
+    messages = cur.fetchall()
+    cur.close()
+    conn.close()
+    return render_template("part2.html", messages=messages)
 
 
 @app.route("/part2_vulnerable", methods=['GET', 'POST'])
 def part2_vulnerable():
     logger.info("---- part2_vulnerable ----")
-
+    if "username" not in session:
+        return redirect("/part1.html")
     conn = get_db()
     cur = conn.cursor()
+    author = session["username"]
 
     if request.method == 'GET':
-        pass
+        cur.execute("SELECT author, message FROM messages ORDER BY message_id")
+        messages = cur.fetchall()
+        cur.close()
+        conn.close()
+        return render_template("part2.html", messages=messages, vulnerable_view=True)
     else:
-        pass
-
-    cur.execute("SELECT ")
-
-
-    return "/part2_vulnerable"
+        text = request.form.get('v_text', '')
+        query = ("INSERT INTO messages (author, message) VALUES ('"+ author + "', '" + text + "')")
+        logger.info("v_text  -> " + text)
+        logger.info("v_author  -> " + author)
+        logger.info("v_query  -> " + query)
+        cur.execute(query)
+        conn.commit()
+        cur.close()
+        conn.close()
+        return redirect("/part2_vulnerable")
 
 
 @app.route("/part2_correct", methods=['GET', 'POST'])
 def part2_correct():
+    logger.info("---- part2_correct ----")
+    if "username" not in session:
+        return redirect("/part1.html")
 
-    return "/part2_correct"
+    author = session["username"]
+    conn = get_db()
+    cur = conn.cursor()
+    cur.execute("SELECT author, message FROM messages ORDER BY message_id")
+    messages = cur.fetchall()
+    cur.close()
+    conn.close()
+
+    if request.method == 'GET':
+        return render_template("part2.html", messages=messages, vulnerable_view=False)
+    else:
+        text = request.form.get('c_text', '')
+
+        if not text.strip() or len(text) > 256:
+            error = ""
+            if not text.strip():
+                error = "Texto vazio"
+            elif len(text) > 256:
+                error = "Não exceder os 256 caracteres."
+
+            return render_template("part2.html", messages=messages, error=error, vulnerable_view=False,)
+
+        conn = get_db()
+        cur = conn.cursor()
+
+        cur.execute(
+            "INSERT INTO messages (author, message) VALUES (%s, %s)",
+            (author, text),
+        )
+        logger.info("c_text  -> " + text)
+        logger.info("c_author  -> " + author)
+        conn.commit()
+        cur.close()
+        conn.close()
+        return redirect("/part2_correct")
+
 
 
 
