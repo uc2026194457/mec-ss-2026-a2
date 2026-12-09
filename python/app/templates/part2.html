@@ -54,8 +54,7 @@
                     </thead>
                     <tbody>
                         <tr>
-                            <td><textarea style="width: 100%; height: 100px" placeholder="Enter Text" name="v_text" required>
-                                </textarea>
+                            <td><textarea style="width: 100%; height: 100px" placeholder="Enter Text" name="v_text" required></textarea>
                             </td>
                         </tr>
                         <tr>
@@ -70,6 +69,7 @@
             <br>
 
             <form action="/part2_correct" method="post">
+                <input type="hidden" name="csrf_token" value="{{ session['csrf_token'] }}">
                 <table  style="width: 500px ; background-color:#f19191" border="1" cellpadding="1" >
                     <thead>
                         <tr>

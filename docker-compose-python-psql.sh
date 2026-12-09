@@ -10,6 +10,9 @@
 
 cd "$(dirname "$0")"
 
+#Criar uma secret key para o flask. Random everytime
+export FLASK_SECRET_KEY="$(openssl rand -hex 32)"
+
 # Stop and remove only this project's containers
 docker compose -f docker-compose-python-psql.yml down
 

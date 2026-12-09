@@ -16,6 +16,8 @@ services:
   web:
     build: ./python
     container_name: web
+    environment:
+      FLASK_SECRET_KEY: ${FLASK_SECRET_KEY:?Run the startup script}
     volumes:
       - "./python/app:/app"
     expose:

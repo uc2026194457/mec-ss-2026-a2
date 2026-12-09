@@ -2,11 +2,11 @@
 # -*- coding: utf-8 -*-
 import hashlib
 
-from flask import Flask, render_template, g, request, redirect, url_for,  make_response, session
-import logging, psycopg2
+from flask import Flask, render_template, g, request, redirect, url_for,  make_response, session, abort
+import logging, psycopg2, secrets, os
 
 app = Flask(__name__)
-app.secret_key = "asisfbajfajkbsfkajfjknsbkfaawljew"
+app.secret_key = os.environ["FLASK_SECRET_KEY"]
 
 
 
@@ -105,6 +105,9 @@ def part2():
     if "username" not in session:
         return redirect("/part1.html")
 
+    if "csrf_token" not in session:
+        session["csrf_token"] = secrets.token_urlsafe(32)
+
     conn = get_db()
     cur = conn.cursor()
     cur.execute("SELECT author, message FROM messages ORDER BY message_id")
@@ -124,6 +127,9 @@ def part2_vulnerable():
     author = session["username"]
 
     if request.method == 'GET':
+        if "csrf_token" not in session:
+            session["csrf_token"] = secrets.token_urlsafe(32)
+
         cur.execute("SELECT author, message FROM messages ORDER BY message_id")
         messages = cur.fetchall()
         cur.close()
@@ -157,8 +163,16 @@ def part2_correct():
     conn.close()
 
     if request.method == 'GET':
+        if "csrf_token" not in session:
+            session["csrf_token"] = secrets.token_urlsafe(32)
         return render_template("part2.html", messages=messages, vulnerable_view=False)
     else:
+        submitted_token = request.form.get("csrf_token", "")
+        expected_token = session.get("csrf_token", "")
+
+        if not expected_token or not secrets.compare_digest(submitted_token, expected_token):
+            abort(403)
+
         text = request.form.get('c_text', '')
 
         if not text.strip() or len(text) > 256:
