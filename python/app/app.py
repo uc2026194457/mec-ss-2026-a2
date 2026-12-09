@@ -6,7 +6,7 @@ from flask import Flask, render_template, g, request, redirect, url_for,  make_r
 import logging, psycopg2
 
 app = Flask(__name__)
-
+app.secret_key = "asisfbajfajkbsfkajfjknsbkfaawljew"
 
 
 
@@ -63,6 +63,7 @@ def part1_vulnerable():
     else:
         password_hashed = hashing(password, credentials[2])
         if password_hashed == credentials[1]:
+            session["username"] = credentials[0]
             return app.redirect("/part2.html")
         else:
             return render_template("part1.html", error2=True)
@@ -79,6 +80,8 @@ def part1_correct():
 
 @app.route("/part2.html", methods=['GET'])
 def part2():
+    if "username" not in session:
+        return redirect("/part1.html")
     return render_template("part2.html")
 
 
@@ -112,6 +115,8 @@ def part2_correct():
 
 @app.route("/part3.html", methods=['GET'])
 def part3():
+    if "username" not in session:
+        return redirect("/part1.html")
     return render_template("part3.html")
 
 
