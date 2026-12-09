@@ -71,11 +71,33 @@ def part1_vulnerable():
 
 @app.route("/part1_correct", methods=['GET', 'POST'])
 def part1_correct():
-    
+    logger.info("---- part1_correct ----")
 
+    if request.method == 'GET':
+        return render_template("part1.html")
+    else:
+        password = request.form.get('c_password', '')
+        username = request.form.get('c_username', '')
+        remember = request.form.get('c_remember', '')
 
-    return "/part1_correct"
+        conn = get_db()
+        cur = conn.cursor()
 
+        cur.execute("SELECT username, password, salt FROM users WHERE username = %s",(username,),) # o psycopg2 trata dos caracteres especiais e a vírgula em (username,) cria um tuplo com 1 elemento
+        credentials = cur.fetchone()
+
+        cur.close()
+        conn.close()
+
+        if credentials is None:
+            return render_template("part1.html", error=True)
+        else:
+            password_hashed = hashing(password, credentials[2])
+            if password_hashed == credentials[1]:
+                session["username"] = credentials[0]
+                return app.redirect("/part2.html")
+            else:
+                return render_template("part1.html", error=True)
 
 
 @app.route("/part2.html", methods=['GET'])

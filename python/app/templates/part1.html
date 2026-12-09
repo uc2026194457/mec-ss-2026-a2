@@ -81,7 +81,7 @@
             <br>
             <br>
 
-            <form action="/part1_correct">
+            <form action="/part1_correct" method="post">
                 <table  style="width: 300px ; background-color:#f19191" border="1" cellpadding="1">
                     <thead>
                         <tr>
@@ -101,6 +101,11 @@
                             <td><label>Remember me</label></td>
                             <td><input  type="checkbox" checked="checked" name="c_remember"></td>
                         </tr>
+                        {% if error %}
+                        <tr>
+                            <td colspan="2"><b>Username/Password incorrect</b></td>
+                        </tr>
+                        {% endif %}
                         <tr>
                             <td align="right" colspan="2"><button type="submit">Login</button></td>
                         </tr>
