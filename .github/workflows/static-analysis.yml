@@ -1,0 +1,119 @@
+name: Static Analysis (DevSecOps)
+
+# Exercício 2.1 — Análise estática integrada no pipeline de CI.
+# Corre em cada push/PR para main e pode ser disparado manualmente.
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  security-events: write   # permite publicar SARIF em Security > Code scanning (best-effort)
+
+jobs:
+  semgrep:
+    name: Semgrep (SAST)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Semgrep
+        run: pip install semgrep
+
+      - name: Run Semgrep
+        run: |
+          semgrep scan \
+            --config p/python \
+            --config p/flask \
+            --config p/default \
+            --sarif --output semgrep.sarif \
+            python/ || true
+          semgrep scan \
+            --config p/python \
+            --config p/flask \
+            --config p/default \
+            --json --output semgrep.json \
+            python/ || true
+
+      - name: Summary
+        if: always()
+        run: |
+          echo "## Semgrep findings" >> "$GITHUB_STEP_SUMMARY"
+          python - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          try:
+              data = json.load(open("semgrep.json"))
+          except Exception as e:
+              print(f"(sem JSON: {e})"); raise SystemExit
+          res = data.get("results", [])
+          print(f"**Total: {len(res)} findings**\n")
+          print("| Severity | Rule | File:Line |")
+          print("|---|---|---|")
+          for r in res:
+              sev = r.get("extra", {}).get("severity", "?")
+              rule = r.get("check_id", "?").split(".")[-1]
+              loc = f'{r.get("path","?")}:{r.get("start",{}).get("line","?")}'
+              print(f"| {sev} | `{rule}` | {loc} |")
+          PY
+
+      - name: Upload SARIF to Code scanning
+        if: always()
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: semgrep.sarif
+
+      - name: Upload Semgrep artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: semgrep-results
+          path: |
+            semgrep.sarif
+            semgrep.json
+
+  bandit:
+    name: Bandit (SAST Python)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Bandit
+        run: pip install bandit
+
+      - name: Run Bandit
+        run: |
+          bandit -r python/app -f json -o bandit.json || true
+          bandit -r python/app -f txt  -o bandit.txt  || true
+
+      - name: Summary
+        if: always()
+        run: |
+          echo "## Bandit findings" >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          tail -n 40 bandit.txt >> "$GITHUB_STEP_SUMMARY" || true
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Bandit artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bandit-results
+          path: |
+            bandit.json
+            bandit.txt
