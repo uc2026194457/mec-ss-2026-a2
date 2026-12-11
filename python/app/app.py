@@ -3,7 +3,9 @@
 import hashlib
 
 from flask import Flask, render_template, g, request, redirect, url_for,  make_response, session, abort
-import logging, psycopg2, secrets, os
+import logging, psycopg2, secrets, os, datetime
+
+from decimal import Decimal, InvalidOperation
 
 app = Flask(__name__)
 app.secret_key = os.environ["FLASK_SECRET_KEY"]
@@ -325,22 +327,199 @@ def part3_vulnerable():
 
 
 
+
+
+
+
+# ---------- Part 3: whitelists ----------
+P3_CATEGORIES   = {'1': 'Programming', '2': 'Databases', '3': 'HTML & Web design'}
+P3_SEARCH_FIELDS = {
+    'any':     ['title', 'authors', 'description', 'keywords', 'notes'],
+    'title':   ['title'],
+    'authors': ['authors'],
+    'desc':    ['description'],
+    'keys':    ['keywords'],
+    'notes':   ['notes'],
+}
+P3_MATCH       = {'any', 'all', 'phrase'}
+P3_DATE_MODES  = {'custom', 'specific'}
+P3_DATE_RANGES = {'-1', '7', '14', '30', '60', '90', '180', '365', '730'}
+P3_LIMITS      = {'5', '10', '25', '50', '100'}
+P3_SORTS       = {'0': "ORDER BY recomendation DESC, title",
+                  '1': "ORDER BY book_date DESC, title"}
+P3_MAX_TERMS   = 10
+
+
+def like_escape(value: str) -> str:
+    """Faz com que %, _ e \\ escritos pelo utilizador sejam literais no ILIKE."""
+    return (value.replace('\\', '\\\\')
+                 .replace('%', '\\%')
+                 .replace('_', '\\_'))
+
+
+def parse_price(value: str):
+    """'' -> None; número válido entre 0 e 999999.99 -> Decimal; resto -> ValueError."""
+    if value == '':
+        return None
+    try:
+        price = Decimal(value)
+    except InvalidOperation:
+        raise ValueError("preço inválido")
+    if not price.is_finite() or price < 0 or price > Decimal('999999.99'):
+        raise ValueError("preço fora dos limites")
+    return price
+
+
+def parse_date(year: str, month: str, day: str):
+    """Tudo vazio -> None; data válida -> date; incompleta/inválida -> ValueError."""
+    if year == '' and month == '0' and day == '0':
+        return None
+    if len(year) != 4 or not year.isdigit():
+        raise ValueError("ano inválido")
+    return datetime.date(int(year), int(month), int(day))   # ValueError se inválida
+
+
+
 @app.route("/part3_correct", methods=['GET'])
 def part3_correct():
     logger.info("---- part3_correct ----")
-    if "username" not in session or request.method !='GET':
+    if "username" not in session:
         return redirect("/part1.html")
 
+    args = request.args
+    title        = args.get('c_name', '').strip()
+    author       = args.get('c_author', '').strip()
+    category_id  = args.get('c_category_id', '')
+    price_min_s  = args.get('c_pricemin', '').strip()
+    price_max_s  = args.get('c_pricemax', '').strip()
+    search_input = args.get('c_search_input', '').strip()
+    search_field = args.get('c_search_field', 'any')
+    radio_match  = args.get('c_radio_match', 'any')
+    sp_d         = args.get('c_sp_d', 'custom')
+    date_range   = args.get('c_sp_date_range', '-1')
+    limit        = args.get('c_sp_c', '10')
+    summaries    = args.get('c_sp_m', '1')
+    sort         = args.get('c_sp_s', '0')
 
-    #TODO
+    # ---------- 1. Validação (whitelists, tamanhos, tipos) ----------
+    errors = []
 
+    if len(title) > 200 or len(author) > 100 or len(search_input) > 200:
+        errors.append("Campos de texto demasiado longos.")
+    if category_id and category_id not in P3_CATEGORIES:
+        errors.append("Categoria inválida.")
+    if search_field not in P3_SEARCH_FIELDS:
+        errors.append("Campo de pesquisa inválido.")
+    if radio_match not in P3_MATCH:
+        errors.append("Tipo de correspondência inválido.")
+    if sp_d not in P3_DATE_MODES or date_range not in P3_DATE_RANGES:
+        errors.append("Opção de data inválida.")
+    if limit not in P3_LIMITS or summaries not in ('0', '1') or sort not in P3_SORTS:
+        errors.append("Opções de apresentação inválidas.")
+
+    price_min = price_max = None
+    try:
+        price_min = parse_price(price_min_s)
+        price_max = parse_price(price_max_s)
+        if price_min is not None and price_max is not None and price_min > price_max:
+            errors.append("O preço mínimo não pode ser maior que o máximo.")
+    except ValueError:
+        errors.append("Os preços têm de ser números entre 0 e 999999.99.")
+
+    start_date = end_date = None
+    if sp_d == 'specific':
+        try:
+            start_date = parse_date(args.get('c_sp_start_year', '').strip(),
+                                    args.get('c_sp_start_month', '0'),
+                                    args.get('c_sp_start_day', '0'))
+            end_date = parse_date(args.get('c_sp_end_year', '').strip(),
+                                  args.get('c_sp_end_month', '0'),
+                                  args.get('c_sp_end_day', '0'))
+            if start_date and end_date and start_date > end_date:
+                errors.append("A data inicial não pode ser posterior à final.")
+        except ValueError:
+            errors.append("Data inválida (preencha dia, mês e ano).")
+
+    if errors:
+        return render_template("part3.html", books=[], error=" ".join(errors),
+                               search_term=search_input, show_summary=False,
+                               vulnerable_view=False)
+
+    # ---------- 2. Construção da query: só placeholders %s ----------
+    conditions = []
+    params = []
+
+    if title:
+        conditions.append("title ILIKE %s ESCAPE '\\'")
+        params.append('%' + like_escape(title) + '%')
+    if author:
+        conditions.append("authors ILIKE %s ESCAPE '\\'")
+        params.append('%' + like_escape(author) + '%')
+    if category_id:
+        conditions.append("category = %s")
+        params.append(P3_CATEGORIES[category_id])          # valor vem da whitelist
+    if price_min is not None:
+        conditions.append("price >= %s")
+        params.append(price_min)
+    if price_max is not None:
+        conditions.append("price <= %s")
+        params.append(price_max)
+
+    if search_input:
+        fields = P3_SEARCH_FIELDS[search_field]              # nomes de colunas: só da whitelist
+        terms = [search_input] if radio_match == 'phrase' else search_input.split()
+        terms = terms[:P3_MAX_TERMS]                         # evita queries gigantes (DoS)
+
+        term_conditions = []
+        for term in terms:
+            per_field = " OR ".join(f"{col} ILIKE %s ESCAPE '\\'" for col in fields)
+            term_conditions.append("(" + per_field + ")")
+            params.extend(['%' + like_escape(term) + '%'] * len(fields))
+
+        joiner = " AND " if radio_match == 'all' else " OR "
+        conditions.append("(" + joiner.join(term_conditions) + ")")
+
+    if sp_d == 'specific':
+        if start_date:
+            conditions.append("book_date >= %s")
+            params.append(start_date)
+        if end_date:
+            conditions.append("book_date <= %s")
+            params.append(end_date)
+    elif date_range != '-1':
+        conditions.append("book_date >= CURRENT_DATE - %s")
+        params.append(int(date_range))
+
+    query = ("SELECT title, authors, category, price, book_date, description "
+             "FROM books")
+    if conditions:
+        query += " WHERE " + " AND ".join(conditions)
+    query += " " + P3_SORTS[sort] + " LIMIT %s"             # ORDER BY vem da whitelist
+    params.append(int(limit))
+
+    logger.info("c_query -> %s", query)                     # só a query com placeholders
+
+    # ---------- 3. Execução com tratamento de erros genérico ----------
+    books = []
+    error = None
     conn = get_db()
     cur = conn.cursor()
+    try:
+        cur.execute(query, params)
+        books = cur.fetchall()
+    except psycopg2.Error:
+        logger.exception("part3_correct: erro na base de dados")   # detalhe só no log
+        error = "Ocorreu um erro ao realizar a pesquisa."          # mensagem genérica
+    finally:
+        cur.close()
+        conn.close()
 
-    cur.close()
-    conn.close()
-
-    return "/part3_correct"
+    return render_template("part3.html",
+                           books=books,
+                           show_summary=(summaries == '1'),
+                           search_term=search_input,
+                           error=error,
+                           vulnerable_view=False)
 
 
 @app.route("/demo", methods=['GET', 'POST'])
