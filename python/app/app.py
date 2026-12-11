@@ -213,15 +213,132 @@ def part3():
 
 @app.route("/part3_vulnerable", methods=['GET', 'POST'])
 def part3_vulnerable():
-    
-   
+    logger.info("---- part3_vulnerable ----")
+    if "username" not in session:
+        return redirect("/part1.html")
 
-    return "/part3_vulnerable"
+
+    title = request.args.get('v_name', '')
+    author = request.args.get('v_author', '')
+    category_id = request.args.get('v_category_id', '')
+    price_min = request.args.get('v_pricemin', '')
+    price_max = request.args.get('v_pricemax', '')
+    search_input = request.args.get('v_search_input', '')
+    search_field = request.args.get('v_search_field', 'any')
+    radio_match = request.args.get('v_radio_match', 'any')
+    sp_d = request.args.get('v_sp_d', 'custom')
+    date_range = request.args.get('v_sp_date_range', '-1')
+    start_month = request.args.get('v_sp_start_month', '0')
+    start_day = request.args.get('v_sp_start_day', '0')
+    start_year = request.args.get('v_sp_start_year', '')
+    end_month = request.args.get('v_sp_end_month', '0')
+    end_day = request.args.get('v_sp_end_day', '0')
+    end_year = request.args.get('v_sp_end_year', '')
+    limit = request.args.get('v_sp_c', '10')
+    summaries = request.args.get('v_sp_m', '1')
+    sort = request.args.get('v_sp_s', '0')
+
+    # o <select> envia ids, a BD guarda o nome da categoria
+    categories = {'1': 'Programming', '2': 'Databases', '3': 'HTML & Web design'}
+    # valores do "Within" -> colunas da tabela
+    columns = {'title': 'title', 'authors': 'authors', 'desc': 'description',
+               'keys': 'keywords', 'notes': 'notes'}
+
+    # todos os valores são concatenados diretamente na query
+    query = ("SELECT title, authors, category, price, book_date, description "
+             "FROM books WHERE 1=1 ")
+
+    if title:
+        query += "AND title ILIKE '%" + title + "%' "
+    if author:
+        query += "AND authors ILIKE '%" + author + "%' "
+    if category_id:
+        query += "AND category = '" + categories.get(category_id, category_id) + "' "
+    if price_min:
+        query += "AND price >= " + price_min + " "  # sem aspas -> SQLi numérica
+    if price_max:
+        query += "AND price <= " + price_max + " "
+
+    # Advanced: Search For + Within + Match
+    if search_input.strip():
+        if search_field in columns:
+            fields = [columns[search_field]]
+        else:  # 'any' = em todas as colunas
+            fields = list(columns.values())
+
+        if radio_match == 'phrase':
+            terms = [search_input]  # frase exata
+        else:
+            terms = search_input.split()  # palavra a palavra
+
+        term_conditions = []
+        for term in terms:
+            per_field = " OR ".join(f + " ILIKE '%" + term + "%'" for f in fields)
+            term_conditions.append("(" + per_field + ")")
+
+        joiner = " AND " if radio_match == 'all' else " OR "
+        query += "AND (" + joiner.join(term_conditions) + ") "
+
+    # Date
+    if sp_d == 'specific':
+        if start_year and start_month != '0' and start_day != '0':
+            query += ("AND book_date >= '" + start_year + "-" + start_month +
+                      "-" + start_day + "' ")
+        if end_year and end_month != '0' and end_day != '0':
+            query += ("AND book_date <= '" + end_year + "-" + end_month +
+                      "-" + end_day + "' ")
+    elif date_range != '-1':
+        query += "AND book_date >= CURRENT_DATE - " + date_range + " "
+
+    # Sort by + Show
+    if sort == '1':
+        query += "ORDER BY book_date DESC "
+    else:  # relevance
+        query += "ORDER BY recomendation DESC, title "
+    query += "LIMIT " + limit
+
+    logger.info("v_query -> " + query)
+
+    conn = get_db()
+    cur = conn.cursor()
+    error = None
+    books = []
+    try:
+        cur.execute(query)
+        books = cur.fetchall()
+    except psycopg2.Error as e:
+        error = str(e)  # devolve o erro da BD ao utilizador
+    finally:
+        cur.close()
+        conn.close()
+
+    return render_template("part3.html",
+                           books=books,
+                           show_summary=(summaries == '1'),
+                           search_term=search_input,
+                           error=error,
+                           vulnerable_view=True)
 
 
-@app.route("/part3_correct", methods=['GET', 'POST'])
+
+
+
+
+
+@app.route("/part3_correct", methods=['GET'])
 def part3_correct():
-    
+    logger.info("---- part3_correct ----")
+    if "username" not in session or request.method !='GET':
+        return redirect("/part1.html")
+
+
+    #TODO
+
+    conn = get_db()
+    cur = conn.cursor()
+
+    cur.close()
+    conn.close()
 
     return "/part3_correct"
 
