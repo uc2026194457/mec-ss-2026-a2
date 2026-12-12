@@ -10,6 +10,10 @@ run pip install flask==3.0.0
 
 run pip install psycopg2-binary
 
+run pip install pyotp
+
+run pip install qrcode
+
 copy . /app
 
 volume ["/app"]

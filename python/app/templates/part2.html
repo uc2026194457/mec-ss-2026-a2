@@ -42,6 +42,7 @@
             <br>
 
 
+            <div style="display:flex; gap:24px; justify-content:center; align-items:flex-start; text-align:left; flex-wrap:wrap">
             <form action="/part2_vulnerable" method="post">
                 <table  style="width: 500px ; background-color:#f1f1f1" border="1" cellpadding="1" >
                     <thead>
@@ -64,6 +65,20 @@
                 </table>
 
             </form> 
+
+            <div style="max-width:430px; background:#fff8dc; border:1px solid #d4b106; padding:10px; font-size:9.5pt; text-align:left">
+                <b>Guia de exploração &mdash; parte vulnerável</b>
+                <p style="margin:6px 0">O texto é guardado por concatenação e apresentado com <code>| safe</code>.</p>
+                <ol style="margin:0; padding-left:18px">
+                    <li><b>Stored XSS</b> &mdash; submeter como mensagem:<br>
+                        <code>&lt;script&gt;alert(document.cookie)&lt;/script&gt;</code><br>
+                        (ou <code>&lt;img src=x onerror=alert(1)&gt;</code>, <code>&lt;svg onload=alert(1)&gt;</code>) &mdash; executa a cada visita.</li>
+                    <li style="margin-top:6px"><b>SQL Injection (exfiltração)</b> &mdash; o texto entra no <code>INSERT ... VALUES ('autor','&lt;texto&gt;')</code>. Submeter:<br>
+                        <code style="word-break:break-all">ola'), ('leak', (SELECT password FROM users WHERE username='admin')) -- </code><br>
+                        insere uma 2.ª mensagem com o <i>hash</i> do admin na Output Box.</li>
+                </ol>
+            </div>
+            </div>
 
             <br>
             <br>

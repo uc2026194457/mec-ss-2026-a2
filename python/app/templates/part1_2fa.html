@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html>
+    <head>
+        <title>DDSS PA2 - Part 1.1 (2FA)</title>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    </head>
+    <body>
+        <div align="center">
+            <h1>Design and Development of Secure Software</h1>
+            <h2>Practical Assignment #2 - Part 1.1 &mdash; Verificação em dois passos</h2>
+            <br>
+
+            <form action="/part1_2fa" method="post">
+                <input type="hidden" name="csrf_token" value="{{ session['csrf_token'] }}">
+                <table style="width: 340px; background-color:#f19191" border="1" cellpadding="1">
+                    <thead>
+                        <tr>
+                            <th colspan="2"><b>Código de autenticação (TOTP)</b></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td colspan="2">
+                                Introduza o código de 6 dígitos da sua app de autenticação.
+                            </td>
+                        </tr>
+                        <tr>
+                            <td><label>Código</label></td>
+                            <td>
+                                <input type="text" name="c_totp" inputmode="numeric"
+                                       pattern="[0-9]*" maxlength="6" autocomplete="one-time-code"
+                                       placeholder="000000" required autofocus>
+                            </td>
+                        </tr>
+                        {% if error %}
+                        <tr>
+                            <td colspan="2"><b>Código inválido. Tente novamente.</b></td>
+                        </tr>
+                        {% endif %}
+                        <tr>
+                            <td align="right" colspan="2"><button type="submit">Verificar</button></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </form>
+        </div>
+    </body>
+</html>

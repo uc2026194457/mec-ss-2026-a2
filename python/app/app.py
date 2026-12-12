@@ -4,6 +4,10 @@ import hashlib
 
 from flask import Flask, render_template, g, request, redirect, url_for,  make_response, session, abort
 import logging, psycopg2, secrets, os, datetime
+import pyotp
+import io, re
+import qrcode
+import qrcode.image.svg
 
 from decimal import Decimal, InvalidOperation
 
@@ -85,7 +89,7 @@ def part1_correct():
         conn = get_db()
         cur = conn.cursor()
 
-        cur.execute("SELECT username, password, salt FROM users WHERE username = %s",(username,),) # o psycopg2 trata dos caracteres especiais e a vírgula em (username,) cria um tuplo com 1 elemento
+        cur.execute("SELECT username, password, salt, totp_secret FROM users WHERE username = %s",(username,),) # o psycopg2 trata dos caracteres especiais e a vírgula em (username,) cria um tuplo com 1 elemento
         credentials = cur.fetchone()
 
         cur.close()
@@ -96,10 +100,132 @@ def part1_correct():
         else:
             password_hashed = hashing(password, credentials[2])
             if password_hashed == credentials[1]:
+                totp_secret = credentials[3]
+                if totp_secret:
+                    # password correta -> exige o 2.º fator (TOTP) antes de autenticar
+                    session["pending_2fa"] = credentials[0]
+                    session.pop("username", None)
+                    return app.redirect("/part1_2fa")
                 session["username"] = credentials[0]
                 return app.redirect("/part2.html")
             else:
                 return render_template("part1.html", error=True)
+
+
+@app.route("/part1_2fa", methods=['GET', 'POST'])
+def part1_2fa():
+    logger.info("---- part1_2fa ----")
+    username = session.get("pending_2fa")
+    if not username:
+        return redirect("/part1.html")
+
+    if "csrf_token" not in session:
+        session["csrf_token"] = secrets.token_urlsafe(32)
+
+    if request.method == 'GET':
+        return render_template("part1_2fa.html")
+
+    # POST: validar token CSRF e o código TOTP (time-based one-time password)
+    submitted_token = request.form.get("csrf_token", "")
+    if not secrets.compare_digest(submitted_token, session.get("csrf_token", "")):
+        abort(403)
+
+    code = request.form.get("c_totp", "").strip()
+
+    conn = get_db()
+    cur = conn.cursor()
+    cur.execute("SELECT totp_secret FROM users WHERE username = %s", (username,))
+    row = cur.fetchone()
+    cur.close()
+    conn.close()
+
+    secret = row[0] if row else None
+    if secret and pyotp.TOTP(secret).verify(code, valid_window=1):
+        session.pop("pending_2fa", None)
+        session["username"] = username
+        return app.redirect("/part2.html")
+
+    return render_template("part1_2fa.html", error=True)
+
+
+# ---------- Registo de utilizadores (com 2FA/TOTP) ----------
+USERNAME_RE = re.compile(r"^[A-Za-z0-9_.-]{3,32}$")
+
+
+def make_totp_qr_svg(uri: str, px: int = 220) -> str:
+    """Gera o QR code (SVG, sem dependência de Pillow) do otpauth:// URI."""
+    qr = qrcode.QRCode(box_size=10, border=4,
+                       error_correction=qrcode.constants.ERROR_CORRECT_M)
+    qr.add_data(uri)
+    qr.make(fit=True)
+    img = qr.make_image(image_factory=qrcode.image.svg.SvgPathImage)
+    buf = io.BytesIO()
+    img.save(buf)
+    svg = buf.getvalue().decode("utf-8")
+    if svg.startswith("<?xml"):
+        svg = svg.split("?>", 1)[1].lstrip()
+    svg = re.sub(r'width="[^"]*" height="[^"]*"',
+                 f'width="{px}" height="{px}"', svg, count=1)
+    return svg
+
+
+@app.route("/register", methods=['GET', 'POST'])
+def register():
+    logger.info("---- register ----")
+    if "csrf_token" not in session:
+        session["csrf_token"] = secrets.token_urlsafe(32)
+
+    if request.method == 'GET':
+        return render_template("register.html")
+
+    # POST: proteção CSRF
+    submitted_token = request.form.get("csrf_token", "")
+    if not secrets.compare_digest(submitted_token, session.get("csrf_token", "")):
+        abort(403)
+
+    username = request.form.get("r_username", "").strip()
+    password = request.form.get("r_password", "")
+
+    # Validação de entrada (whitelist de caracteres e limites)
+    if not USERNAME_RE.match(username):
+        return render_template("register.html",
+                               error="Username inválido (3–32 caracteres: letras, dígitos, . _ -).")
+    if not (8 <= len(password) <= 128):
+        return render_template("register.html",
+                               error="A password tem de ter entre 8 e 128 caracteres.")
+
+    # Gerar credenciais: salt aleatório, hash PBKDF2 e segredo TOTP
+    salt = secrets.token_hex(16)
+    password_hashed = hashing(password, salt)
+    totp_secret = pyotp.random_base32()
+
+    conn = get_db()
+    cur = conn.cursor()
+    try:
+        cur.execute(
+            "INSERT INTO users (username, password, salt, totp_secret) VALUES (%s, %s, %s, %s)",
+            (username, password_hashed, salt, totp_secret),
+        )
+        conn.commit()
+    except psycopg2.IntegrityError:
+        conn.rollback()
+        cur.close()
+        conn.close()
+        return render_template("register.html", error="Esse username já existe.")
+    except psycopg2.Error:
+        conn.rollback()
+        cur.close()
+        conn.close()
+        logger.exception("register: erro na base de dados")
+        return render_template("register.html", error="Ocorreu um erro no registo.")
+    cur.close()
+    conn.close()
+
+    # QR code (otpauth://) para enrolamento na app autenticadora
+    uri = pyotp.TOTP(totp_secret).provisioning_uri(name=username, issuer_name="2FA")
+    qr_svg = make_totp_qr_svg(uri)
+    return render_template("register.html", registered=True, reg_username=username,
+                           totp_secret=totp_secret, qr_svg=qr_svg)
 
 
 @app.route("/part2.html", methods=['GET'])
@@ -199,7 +325,6 @@ def part2_correct():
         cur.close()
         conn.close()
         return redirect("/part2_correct")
-
 
 
 
@@ -320,7 +445,6 @@ def part3_vulnerable():
                            search_term=search_input,
                            error=error,
                            vulnerable_view=True)
-
 
 
 
@@ -542,19 +666,19 @@ def demo():
     logger.info("---- messages ----")
     cur.execute("SELECT * FROM messages")
     rows = cur.fetchall()
- 
+
     for row in rows:
         logger.info(row)
 
     logger.info("---- books ----")
     cur.execute("SELECT * FROM books")
     rows = cur.fetchall()
- 
+
     for row in rows:
         logger.info(row)
 
     conn.close ()
-    logger.info("\n---------------------\n\n") 
+    logger.info("\n---------------------\n\n")
 
     return "/demo"
 
@@ -598,8 +722,3 @@ if __name__ == "__main__":
     logger.info("\n---------------------\n\n")
 
     app.run(host="0.0.0.0", debug=True, threaded=True)
-
-
-
-
-

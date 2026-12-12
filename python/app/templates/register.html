@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html>
+    <head>
+        <title>DDSS PA2 - Registo</title>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    </head>
+    <body>
+        <div align="center">
+            <h1>Design and Development of Secure Software</h1>
+            <h2>Practical Assignment #2 &mdash; Registo de credenciais</h2>
+            <br>
+
+            {% if registered %}
+            <table style="width: 380px; background-color:#b7e1b7" border="1" cellpadding="8">
+                <thead>
+                    <tr><th><b>Conta criada: {{ reg_username }}</b></th></tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td align="center">
+                            Leia este QR code com a sua app de autenticação
+                            (Google Authenticator ou outros compativeis &hellip;):
+                            <br><br>
+                            <div style="width: 220px; margin: auto">{{ qr_svg | safe }}</div>
+                            <br>
+                            Ou introduza o segredo manualmente:<br>
+                            <code style="font-size: 1.1em">{{ totp_secret }}</code>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td align="center">
+                            Depois, inicie sessão em
+                            <a href="/part1.html"><b>Part 1.1 (login correto)</b></a>
+                            e introduza o código de 6 dígitos.
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+            {% else %}
+            <form action="/register" method="post">
+                <input type="hidden" name="csrf_token" value="{{ session['csrf_token'] }}">
+                <table style="width: 320px; background-color:#f19191" border="1" cellpadding="1">
+                    <thead>
+                        <tr><th colspan="2"><b>Registar (com 2FA / TOTP)</b></th></tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><label>Username</label></td>
+                            <td><input type="text" name="r_username" placeholder="3&ndash;32 caracteres"
+                                       maxlength="32" required autofocus></td>
+                        </tr>
+                        <tr>
+                            <td><label>Password</label></td>
+                            <td><input type="password" name="r_password" placeholder="mín. 8 caracteres"
+                                       required></td>
+                        </tr>
+                        {% if error %}
+                        <tr>
+                            <td colspan="2"><b>{{ error }}</b></td>
+                        </tr>
+                        {% endif %}
+                        <tr>
+                            <td align="right" colspan="2"><button type="submit">Registar</button></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </form>
+            <br>
+            <a href="/">Voltar</a>
+            {% endif %}
+        </div>
+    </body>
+</html>

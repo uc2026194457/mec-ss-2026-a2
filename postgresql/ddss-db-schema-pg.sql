@@ -22,7 +22,8 @@ DROP TABLE IF EXISTS books;
 CREATE TABLE users (
     username    VARCHAR( 32)    primary key,
     password    VARCHAR(512)    NOT NULL,
-    salt        VARCHAR(512)    NOT NULL
+    salt        VARCHAR(512)    NOT NULL,
+    totp_secret VARCHAR( 64)             -- segredo 2FA (TOTP); NULL = sem 2FA
 );
 
 
@@ -60,9 +61,9 @@ insert into messages (author, message)
 
 
 -- Default user
-insert into users (username, password, salt)
-          VALUES ('admin','4ea65283f18a45c2a2232a2eece8498ffc11e2f05eb191c872eed127f6dd9e83','3c4638fc3c3909dde3fae5788643da42'
-); -- PBKDF2-HMAC-SHA256 com 600 000 iterações -- Password plaintext: Assignment2
+insert into users (username, password, salt, totp_secret)
+          VALUES ('admin','4ea65283f18a45c2a2232a2eece8498ffc11e2f05eb191c872eed127f6dd9e83','3c4638fc3c3909dde3fae5788643da42','JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP'
+); -- PBKDF2-HMAC-SHA256 com 600 000 iterações -- Password plaintext: Assignment2 -- TOTP secret (base32) para 2FA
 
 
 
